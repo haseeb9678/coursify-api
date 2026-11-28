@@ -70,6 +70,20 @@ $ mau deploy
 
 With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
 
+### Notification delivery
+
+The notification inbox and unread-count APIs work independently of WebSockets. The optional Socket.IO gateway requires a persistent Node.js NestJS process; it cannot run inside a standard serverless function such as a Next.js/Vercel function. Deploy the `server` app to a WebSocket-capable Node.js host and set `NEXT_PUBLIC_NOTIFICATION_SOCKET_URL` in the client to that server's HTTPS origin. The client upgrades the connection to WebSocket at `/notifications`.
+
+Configure `FRONTEND_URL` on the server to the exact browser app origin. The gateway checks this origin and uses short-lived, authenticated connection tickets. PostgreSQL `LISTEN` needs a session-affine connection: the gateway uses `NOTIFICATION_LISTEN_URL`, then `DIRECT_URL`, then `DATABASE_URL`. If `DATABASE_URL` is transaction-pooled, set `NOTIFICATION_LISTEN_URL` or `DIRECT_URL` to a direct or session-pooled URL. Set `NOTIFICATION_SOCKET_DISABLED=true` to disable the gateway while retaining REST inbox functionality. Inbox counts and instructor/admin course data also revalidate periodically if the socket is unavailable.
+
+Apply additive database migrations before deploying the server:
+
+```bash
+npm run prisma:migrate:deploy
+```
+
+The hosting provider and production WebSocket endpoint have not been verified by this repository build; configure and verify the persistent server deployment before enabling the client socket URL.
+
 ## Observability
 
 In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.

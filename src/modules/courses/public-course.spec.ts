@@ -21,6 +21,7 @@ describe('Public course details', () => {
             slug,
             title: 'Introduction to Design',
             updatedAt: new Date('2026-11-22T00:00:00.000Z'),
+            _count: { enrollments: 2 },
             sections: [{ title: 'Getting started', lessons: [
                 { ...lesson, id: 'locked-video', _count: { resources: 2 } },
                 { ...text, id: 'preview-text', content: 'Only available through the preview endpoint', _count: { resources: 0 } },
@@ -32,6 +33,7 @@ describe('Public course details', () => {
         const count = vi.fn().mockResolvedValue(0);
         const prisma = {
             course: { findFirst, findMany, findUnique, count },
+            enrollment: { findMany: vi.fn().mockResolvedValue([]) },
             $transaction: (queries: Promise<unknown>[]) => Promise.all(queries),
         } as unknown as PrismaService;
         const resolver = new PublicCoursesResolver(new CoursesService(prisma));
@@ -50,6 +52,7 @@ describe('Public course details', () => {
                             id
                             slug
                             updatedAt
+                            enrollmentCount
                             curriculum { title lessons { title type durationSeconds isPreview resourceCount previewLessonId } }
                         }
                     }
@@ -63,6 +66,7 @@ describe('Public course details', () => {
                 id,
                 slug,
                 updatedAt: '2026-11-22T00:00:00.000Z',
+                enrollmentCount: 2,
                 curriculum: [{ title: 'Getting started', lessons: [
                     { ...lesson, resourceCount: 2, previewLessonId: null },
                     { ...text, resourceCount: 0, previewLessonId: 'preview-text' },
@@ -77,6 +81,13 @@ describe('Public course details', () => {
                     instructor: { role: 'INSTRUCTOR', status: 'ACTIVE' },
                 },
                 select: expect.objectContaining({
+                    _count: {
+                        select: {
+                            enrollments: {
+                                where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
+                            },
+                        },
+                    },
                     sections: {
                         orderBy: { position: 'asc' },
                         select: {
@@ -98,13 +109,19 @@ describe('Public course details', () => {
                     },
                 }),
             }));
-            const publicSelect = expect.not.objectContaining({ _count: expect.anything() });
-            expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({ select: publicSelect }));
             await resolver.courses({ page: 1, limit: 10 });
             await resolver.featuredCourses(6);
             await resolver.relatedCourses(id, 6);
             expect(findMany).toHaveBeenCalledTimes(3);
-            for (const [query] of findMany.mock.calls) expect(query.select).not.toHaveProperty('_count');
+            for (const [query] of findMany.mock.calls) {
+                expect(query.select._count).toEqual({
+                    select: {
+                        enrollments: {
+                            where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
+                        },
+                    },
+                });
+            }
 
             const lessonType = schema.getType('PublicCourseLesson');
             expect(isObjectType(lessonType) && Object.keys(lessonType.getFields()).sort()).toEqual([

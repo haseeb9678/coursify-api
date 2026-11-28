@@ -21,7 +21,29 @@ enum UserStatus {
   SUSPENDED
 }
 
+model Notification {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  recipientId String   @db.Uuid
+  recipient   User     @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  audience    UserRole
+  type        String   @db.VarChar(40)
+  title       String   @db.VarChar(120)
+  message     String
+  actionUrl   String
+  eventKey    String
+  createdAt   DateTime @default(now())
+  readAt      DateTime?
+
+  @@unique([recipientId, eventKey])
+  @@index([recipientId, audience, createdAt, id])
+  @@index([recipientId, audience, readAt])
+  @@map("notifications")
+}
+
 model User {
+  notifications Notification[]
+  notificationPopups Boolean @default(true)
+  notificationSounds Boolean @default(false)
   id           String @id @default(uuid()) @db.Uuid
   name         String @db.VarChar(100)
   email        String @unique @db.VarChar(255)

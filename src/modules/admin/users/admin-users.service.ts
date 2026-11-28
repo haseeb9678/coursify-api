@@ -32,6 +32,7 @@ import { AdminUsersSortInput } from './dto/admin-users-sort.input.js';
 import { AdminRevokeSessionsInput } from './dto/admin-revoke-sessions.input.js';
 import {
     ADMIN_USER_SELECT,
+    ADMIN_USER_LIST_SELECT,
     type AdminUserRecord,
 } from './constants/admin-user-select.constants.js';
 import { AdminUserSortField } from './enums/admin-user-sort-field.enum.js';
@@ -197,7 +198,7 @@ export class AdminUsersService {
         const [items, total] = await this.prisma.$transaction([
             this.prisma.user.findMany({
                 where,
-                select: ADMIN_USER_SELECT,
+                select: ADMIN_USER_LIST_SELECT,
                 orderBy: getUserOrderBy(sort),
                 skip: window.skip,
                 take: window.take,
@@ -206,7 +207,11 @@ export class AdminUsersService {
         ]);
 
         return {
-            items,
+            items: items.map((user) => ({
+                ...user,
+                enrollmentCount: user._count.enrollments,
+                courseCount: user._count.taughtCourses,
+            })),
             meta: createPaginationMeta(
                 window.page,
                 window.limit,

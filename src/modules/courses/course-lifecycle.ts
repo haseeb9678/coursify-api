@@ -34,7 +34,7 @@ export function assertCourseStatus(status: CourseStatus, expectedStatus: CourseS
 export async function courseTransaction<T>(
     prisma: PrismaService,
     work: (transaction: Prisma.TransactionClient) => Promise<T>,
-    timeout?: number,
+    timeout = 15_000,
 ): Promise<T> {
     try {
         return await prisma.$transaction(work, {

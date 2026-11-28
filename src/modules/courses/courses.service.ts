@@ -14,6 +14,7 @@ import {
     CoursePricingType,
     CourseStatus,
     CourseReviewDecision,
+    EnrollmentStatus,
     UserRole,
     UserStatus,
 } from '../../generated/prisma/enums.js';
@@ -34,6 +35,7 @@ import { assertCourseStatus, assertCourseTransition, canDeleteCourse, canEditCou
 import { AdminCourseSortField } from './enums/course.enums.js';
 import { lessonReadinessErrors, lessonReadinessSelect, type LessonReadiness } from './lesson-readiness.js';
 import { lockMediaAsset } from '../storage/storage.service.js';
+import { sanitizeRichText } from '../../common/utils/rich-text.util.js';
 
 function normalizeSlug(value: string): string {
     return value.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
@@ -79,7 +81,7 @@ export class CoursesService {
             title: course.title,
             slug: course.slug,
             shortDescription: course.shortDescription,
-            description: course.description,
+            description: sanitizeRichText(course.description),
             thumbnailUrl: course.thumbnailUrl,
             promotionalVideoUrl: course.promotionalVideoUrl,
             category: course.category,
@@ -118,6 +120,13 @@ export class CoursesService {
         level: true, language: true, pricingType: true, priceMinorUnits: true,
         discountedPriceMinorUnits: true, currency: true, learningOutcomes: true,
         requirements: true, targetAudience: true, updatedAt: true,
+        _count: {
+            select: {
+                enrollments: {
+                    where: { status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } },
+                },
+            },
+        },
     } as const satisfies Prisma.CourseSelect;
 
     private readonly courseSelect = {
@@ -129,6 +138,21 @@ export class CoursesService {
         createdAt: true,
         sections: { select: { _count: { select: { lessons: true } } } },
         _count: { select: { reviews: true, enrollments: true, orders: true } },
+    } as const satisfies Prisma.CourseSelect;
+
+    private readonly lifecycleSelect = {
+        id: true,
+        status: true,
+        title: true,
+        description: true,
+        thumbnailUrl: true,
+        pricingType: true,
+        priceMinorUnits: true,
+        discountedPriceMinorUnits: true,
+        learningOutcomes: true,
+        category: { select: { status: true } },
+        instructor: { select: { role: true, status: true } },
+        _count: { select: { enrollments: true } },
     } as const satisfies Prisma.CourseSelect;
 
     async findCourses(pagination: PaginationInput, filter?: AdminCoursesFilterInput, sort?: AdminCourseSortInput, ownerId?: string) {
@@ -283,7 +307,7 @@ export class CoursesService {
                     title: input.title.trim(),
                     slug,
                     shortDescription: input.shortDescription?.trim() ?? '',
-                    description: input.description?.trim() ?? '',
+                    description: sanitizeRichText(input.description?.trim()),
                     thumbnailUrl: input.thumbnailUrl?.trim() || null,
                     promotionalVideoUrl: input.promotionalVideoUrl?.trim() || null,
                     categoryId: input.categoryId,
@@ -358,7 +382,7 @@ export class CoursesService {
                 title: text(input.title),
                 slug: input.slug == null ? undefined : normalizeSlug(input.slug),
                 shortDescription: text(input.shortDescription),
-                description: text(input.description),
+                description: input.description === undefined ? undefined : sanitizeRichText(input.description),
                 categoryId: input.categoryId ?? undefined,
                 instructorId: input.instructorId ?? undefined,
                 level: input.level ?? undefined,
@@ -377,7 +401,7 @@ export class CoursesService {
                 ...existing,
                 title: text(existing.title),
                 shortDescription: text(existing.shortDescription),
-                description: text(existing.description),
+                description: sanitizeRichText(existing.description),
                 language: text(existing.language),
                 thumbnailUrl: media(existing.thumbnailUrl),
                 promotionalVideoUrl: media(existing.promotionalVideoUrl),
@@ -493,7 +517,7 @@ export class CoursesService {
     ) {
         return courseTransaction(this.prisma, async (transaction) => {
             const where = { id, ...(ownerId ? { instructorId: ownerId } : {}) };
-            const course = await transaction.course.findUnique({ where, select: this.courseSelect });
+            const course = await transaction.course.findUnique({ where, select: this.lifecycleSelect });
             if (!course) throw new NotFoundException('Course not found');
             assertCourseStatus(course.status, expectedStatus);
             if (ownerId && restoring && course.status !== CourseStatus.ARCHIVED && course.status !== CourseStatus.REJECTED) {
@@ -615,10 +639,11 @@ export class CoursesService {
         level: CourseLevel; language: string; pricingType: CoursePricingType;
         priceMinorUnits: number; discountedPriceMinorUnits: number | null; currency: string;
         learningOutcomes: string[]; requirements: string[]; targetAudience: string[]; updatedAt: Date;
+        _count: { enrollments: number };
     }) {
         return {
             id: course.id, title: course.title, slug: course.slug,
-            shortDescription: course.shortDescription, description: course.description,
+            shortDescription: course.shortDescription, description: sanitizeRichText(course.description),
             thumbnailUrl: course.thumbnailUrl, promotionalVideoUrl: course.promotionalVideoUrl,
             category: course.category, instructor: course.instructor, level: course.level,
             language: course.language,
@@ -627,6 +652,7 @@ export class CoursesService {
             learningOutcomes: course.learningOutcomes, requirements: course.requirements,
             targetAudience: course.targetAudience,
             updatedAt: course.updatedAt,
+            enrollmentCount: course._count.enrollments,
         };
     }
 

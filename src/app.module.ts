@@ -47,6 +47,7 @@ import { CommerceModule } from './modules/commerce/commerce.module.js';
 import { WebsiteModule } from './modules/website/website.module.js';
 import { CourseReviewsModule } from './modules/course-reviews/course-reviews.module.js';
 import { StorageModule } from './modules/storage/storage.module.js';
+import { NotificationModule } from './modules/notifications/notification.module.js';
 import { InstructorModule } from './modules/instructor/instructor.module.js';
 
 @Module({
@@ -127,6 +128,7 @@ import { InstructorModule } from './modules/instructor/instructor.module.js';
     CommerceModule,
     StorageModule,
     InstructorModule,
+    NotificationModule,
   ],
 
   controllers: [

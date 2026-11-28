@@ -29,6 +29,7 @@ describe('AdminUsersService', () => {
     let service: AdminUsersService;
     let module: TestingModule;
     let userModel: {
+        findMany: ReturnType<typeof vi.fn>;
         findUnique: ReturnType<typeof vi.fn>;
         findUniqueOrThrow: ReturnType<typeof vi.fn>;
         count: ReturnType<typeof vi.fn>;
@@ -50,6 +51,7 @@ describe('AdminUsersService', () => {
 
     beforeEach(async () => {
         userModel = {
+            findMany: vi.fn(),
             findUnique: vi.fn(),
             findUniqueOrThrow: vi.fn(),
             count: vi.fn(),
@@ -65,10 +67,15 @@ describe('AdminUsersService', () => {
             user: userModel,
             $transaction: vi.fn(
                 async (
-                    callback: (
-                        transaction: typeof transactionClient,
-                    ) => Promise<unknown>,
-                ) => callback(transactionClient),
+                    input:
+                        | Promise<unknown>[]
+                        | ((
+                              transaction: typeof transactionClient,
+                          ) => Promise<unknown>),
+                ) =>
+                    Array.isArray(input)
+                        ? Promise.all(input)
+                        : input(transactionClient),
             ),
         };
         sessionService = {
@@ -88,6 +95,64 @@ describe('AdminUsersService', () => {
 
     afterEach(async () => {
         await module.close();
+    });
+
+    it('returns enrolled student and taught course counts in admin user lists', async () => {
+        userModel.findMany.mockResolvedValue([
+            {
+                id: 'student-id',
+                name: 'Student',
+                email: 'student@example.test',
+                avatar: null,
+                role: UserRole.STUDENT,
+                status: UserStatus.ACTIVE,
+                isEmailVerified: true,
+                lastLoginAt: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                _count: { enrollments: 3, taughtCourses: 0 },
+            },
+            {
+                id: 'instructor-id',
+                name: 'Instructor',
+                email: 'instructor@example.test',
+                avatar: null,
+                role: UserRole.INSTRUCTOR,
+                status: UserStatus.ACTIVE,
+                isEmailVerified: true,
+                lastLoginAt: null,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+                _count: { enrollments: 0, taughtCourses: 2 },
+            },
+        ]);
+        userModel.count.mockResolvedValue(2);
+
+        const result = await service.findUsers({ page: 1, limit: 10 });
+
+        expect(result.items.map(({ enrollmentCount, courseCount }) => ({
+            enrollmentCount,
+            courseCount,
+        }))).toEqual([
+            { enrollmentCount: 3, courseCount: 0 },
+            { enrollmentCount: 0, courseCount: 2 },
+        ]);
+        expect(userModel.findMany).toHaveBeenCalledWith(
+            expect.objectContaining({
+                select: expect.objectContaining({
+                    _count: {
+                        select: {
+                            enrollments: {
+                                where: {
+                                    status: { in: ['ACTIVE', 'COMPLETED'] },
+                                },
+                            },
+                            taughtCourses: true,
+                        },
+                    },
+                }),
+            }),
+        );
     });
 
     it('combines search, status, verification, and date filters safely', () => {

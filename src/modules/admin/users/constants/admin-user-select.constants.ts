@@ -13,6 +13,18 @@ export const ADMIN_USER_SELECT = {
     updatedAt: true,
 } satisfies Prisma.UserSelect;
 
+export const ADMIN_USER_LIST_SELECT = {
+    ...ADMIN_USER_SELECT,
+    _count: {
+        select: {
+            enrollments: {
+                where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
+            },
+            taughtCourses: true,
+        },
+    },
+} satisfies Prisma.UserSelect;
+
 export type AdminUserRecord = Prisma.UserGetPayload<{
     select: typeof ADMIN_USER_SELECT;
 }>;

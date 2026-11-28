@@ -108,6 +108,7 @@ export class PublicCourse {
     @Field(() => [String]) targetAudience!: string[];
     @Field(() => GraphQLISODateTime) updatedAt!: Date;
     @Field(() => [PublicCourseSection], { nullable: true }) curriculum?: PublicCourseSection[];
+    @Field(() => Int) enrollmentCount!: number;
 }
 
 @ObjectType()

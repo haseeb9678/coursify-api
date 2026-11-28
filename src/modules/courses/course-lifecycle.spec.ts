@@ -36,7 +36,7 @@ function fixture(status: CourseStatus) {
         pricingType: 'PAID', priceMinorUnits: 1000, discountedPriceMinorUnits: null, currency: 'PKR',
         learningOutcomes: ['Understand the topic'], requirements: [], targetAudience: [],
         submittedAt: timestamp, approvedAt: timestamp, publishedAt: timestamp, archivedAt: null,
-        createdAt: timestamp, updatedAt: timestamp, sections, _count: { reviews: 0 },
+        createdAt: timestamp, updatedAt: timestamp, sections, _count: { reviews: 0, enrollments: 0, orders: 0 },
     };
     const createReview = vi.fn(async () => { record._count.reviews += 1; });
     const update = vi.fn(async ({ where, data }: { where: { status?: CourseStatus }; data: object }) => {
@@ -143,7 +143,10 @@ describe('course lifecycle', () => {
         expect(createReview).toHaveBeenCalledOnce();
         await expect(service.publishCourse(record.id)).resolves.toMatchObject({ status: 'PUBLISHED' });
         expect(await service.findFeaturedCourses(6)).toHaveLength(1);
-        expect(runTransaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' });
+        expect(runTransaction).toHaveBeenCalledWith(expect.any(Function), {
+            isolationLevel: 'Serializable',
+            timeout: 15_000,
+        });
     });
 
     it('withdraws, rejects, restores, archives, and keeps rejection history', async () => {

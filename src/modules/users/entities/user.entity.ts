@@ -1,6 +1,7 @@
 import {
     Field,
     ID,
+    Int,
     ObjectType,
     GraphQLISODateTime,
     registerEnumType,
@@ -50,4 +51,10 @@ export class User {
 
     @Field(() => GraphQLISODateTime)
     updatedAt!: Date;
+
+    @Field(() => Int, { nullable: true })
+    enrollmentCount?: number | null;
+
+    @Field(() => Int, { nullable: true })
+    courseCount?: number | null;
 }

@@ -16,6 +16,7 @@ import { mapPrismaError } from '../../common/utils/prisma-error.util.js';
 import { canEditCourse, courseTransaction } from '../courses/course-lifecycle.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.type.js';
 import { privateAssetForAttachment } from '../storage/storage.service.js';
+import { sanitizeRichText } from '../../common/utils/rich-text.util.js';
 import type { InstructorImportModuleInput } from './dto/curriculum.inputs.js';
 import {
     AdminCreateCourseLessonInput,
@@ -174,7 +175,7 @@ export class CurriculumService {
                 data: {
                     courseId: input.courseId,
                     title: input.title.trim(),
-                    description: input.description?.trim() ?? '',
+                    description: sanitizeRichText(input.description?.trim()),
                     position: count,
                 },
                 select: {
@@ -210,7 +211,7 @@ export class CurriculumService {
                 where: { id: input.id },
                 data: {
                     ...(input.title !== undefined ? { title: input.title.trim() } : {}),
-                    ...(input.description !== undefined ? { description: input.description.trim() } : {}),
+                    ...(input.description !== undefined ? { description: sanitizeRichText(input.description) } : {}),
                 },
                 select: {
                     id: true, courseId: true, title: true, description: true, position: true,
@@ -302,9 +303,9 @@ export class CurriculumService {
                 data: {
                     sectionId: input.sectionId,
                     title: input.title.trim(),
-                    description: input.description?.trim() ?? '',
+                    description: sanitizeRichText(input.description?.trim()),
                     type: input.type,
-                    content: input.content?.trim() ?? '',
+                    content: sanitizeRichText(input.content?.trim()),
                     videoAssetId: input.type === 'VIDEO' ? media?.id : null,
                     documentAssetId: input.type === 'PDF' ? media?.id : null,
                     durationSeconds: input.durationSeconds ?? null,
@@ -374,9 +375,9 @@ export class CurriculumService {
             this.validateLesson(type, content, duration);
             const data: Prisma.CourseLessonUncheckedUpdateInput = {
                 ...(input.title !== undefined ? { title: input.title.trim() } : {}),
-                ...(input.description !== undefined ? { description: input.description.trim() } : {}),
+                ...(input.description !== undefined ? { description: sanitizeRichText(input.description) } : {}),
                 ...(input.type !== undefined ? { type: input.type } : {}),
-                ...(input.content !== undefined ? { content: input.content.trim() } : {}),
+                ...(input.content !== undefined ? { content: sanitizeRichText(input.content) } : {}),
                 ...(input.durationSeconds !== undefined ? { durationSeconds: input.durationSeconds } : {}),
                 ...(input.isPreview !== undefined ? { isPreview: input.isPreview } : {}),
             };
